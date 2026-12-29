@@ -11,7 +11,7 @@ import { loadPdfJs } from './pdfModule.ts';
 const MAX_PAGES = 200;
 const MAX_SCANNED_PAGES = 20;
 
-// A page holding fewer characters than this is read as a scan.
+// A page holding fewer characters than this needs an image even when it has a few words worth sending.
 const SCAN_TEXT_LENGTH = 16;
 
 // A page holding fewer characters than this, most of it covered by an image, is a scan with a text over it: the
@@ -126,18 +126,17 @@ export async function readPdf(
     for (let number = 1; number <= Math.min(pdf.numPages, MAX_PAGES); number += 1) {
       const page = await pdf.getPage(number);
       const text = await pageText(page);
-      const hasText = text.length >= SCAN_TEXT_LENGTH;
-      if (hasText) {
+      if (text) {
         texts.push(`[Page ${number}]\n${text}`);
       }
-      if (!hasText) {
+      if (text.length < SCAN_TEXT_LENGTH) {
         scans.push(number);
       } else if (text.length < STAMP_TEXT_LENGTH && (await isMostlyImage(page))) {
         stampedScans.push(number);
       }
       page.cleanup();
     }
-    // A page without text reaches the model by its image alone, so it takes its place before a page whose text goes.
+    // Pages with little or no text take their places before scans with a longer stamp.
     const drawn = readsImages ? [...scans, ...stampedScans].slice(0, MAX_SCANNED_PAGES).sort((a, b) => a - b) : [];
     images.push(...await scanImages(pdf, drawn, scansLength));
     unread += scans.length + stampedScans.length - drawn.length;

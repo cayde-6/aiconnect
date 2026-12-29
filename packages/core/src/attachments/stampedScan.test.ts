@@ -112,6 +112,18 @@ test('a model without images is told of the stamped scan it did not see', async 
   assert.deepEqual(await sent(pdf([STAMP, SCAN]), false), { text, images: 0, unread: 1 });
 });
 
+test('a short reference on a scan reaches the model even when it cannot read images', async () => {
+  const ticket = pdf(['Ref: K7M42', SCAN]);
+  const reference = '[Page 1]\nRef: K7M42';
+  assert.deepEqual(await sent(ticket, false), { text: reference, images: 0, unread: 1 });
+  assert.deepEqual(await sent(ticket), { text: reference, images: 1, unread: 0 });
+});
+
+test('a short line keeps its page number between a scan without text and a longer page', async () => {
+  const file = pdf(['', SCAN], ['Gate 4', ''], [STAMP, '']);
+  assert.equal((await sent(file, false)).text, `[Page 2]\nGate 4\n\n[Page 3]\n${STAMP}`);
+});
+
 test('the scans without text keep their images when pages with a text over an image come before them', async () => {
   const slides = Array.from({ length: 22 }, (): [string, string] => [STAMP, SCAN]);
   const { images, unread } = await sent(pdf(...slides, ['', SCAN], ['', SCAN], ['', SCAN]));
