@@ -1,5 +1,5 @@
 // The inline chat's attachments, from the visitor's drop, paste or file picker to the message the played
-// gateway receives, including what is left of a question after the chat refuses a file.
+// gateway receives, including a refused file and the photos the visitor opens after sending.
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -61,6 +61,23 @@ async function expectCover(page: Page, content: unknown, question: string) {
   }, image.image_url.url);
   expect(size).toEqual({ width: 12, height: 18 });
 }
+
+test('opening the second copy of a cover shows its own name and position among the images', async ({ page }) => {
+  await page.goto('/?module=inline&attachments');
+  const buffer = Buffer.from((await cover(page)).split(',')[1], 'base64');
+  await page.locator('.aic-composer input[type="file"]').setInputFiles([
+    { name: 'cover.png', mimeType: 'image/png', buffer },
+    { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Print in colour.') },
+    { name: 'print.png', mimeType: 'image/png', buffer },
+  ]);
+  await field(page).fill('Which cover should I print?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Open the image: print.png' }).click();
+  const caption = page.locator('.aic-lightbox figcaption');
+  await expect(caption).toHaveText('print.png · Image 2 of 2');
+  await page.getByRole('button', { name: 'Previous image' }).click();
+  await expect(caption).toHaveText('cover.png · Image 1 of 2');
+});
 
 test('a dropped cover reaches the gateway as an image', async ({ page }) => {
   const send = await openChat(page);

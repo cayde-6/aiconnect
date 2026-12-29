@@ -10,6 +10,7 @@ import type { ReadableParts } from '@tensorpass/aiconnect';
 import { useModuleCopy } from '../../../ModuleCopyContext.ts';
 import { AttachmentChip } from './AttachmentChip.tsx';
 import { Lightbox } from './Lightbox.tsx';
+import type { LightboxImage } from './Lightbox.tsx';
 import type { Attachments } from './useAttachments.ts';
 
 export interface ComposerAttachmentsProps {
@@ -51,20 +52,22 @@ export interface QuestionAttachmentsProps {
 
 export function QuestionAttachments({ attachments }: QuestionAttachmentsProps) {
   const [open, setOpen] = useState<number | null>(null);
-  const images = attachments.filter((item) => item.kind === 'image' && item.part.url)
-    .map((item) => ({ url: item.part.url, name: item.name }));
+  const images: LightboxImage[] = [];
+  const chips = attachments.map((item, index) => {
+    const preview = item.kind === 'image' ? item.part.url : undefined;
+    // Two files can have the same preview. Each chip opens its own place among the images.
+    const image = images.length;
+    if (preview) {
+      images.push({ url: preview, name: item.name });
+    }
+    return (
+      <AttachmentChip key={`${item.name}-${index}`} name={item.name} size={item.size} kind={item.kind}
+        preview={preview} onOpen={preview ? () => setOpen(image) : undefined} />
+    );
+  });
   return (
     <>
-      <ul className="aic-chips aic-question-chips">
-        {attachments.map((item, index) => {
-          const image = item.part.url ? images.findIndex((entry) => entry.url === item.part.url) : -1;
-          return (
-            <AttachmentChip key={`${item.name}-${index}`} name={item.name} size={item.size} kind={item.kind}
-              preview={item.kind === 'image' ? item.part.url : undefined}
-              onOpen={image === -1 ? undefined : () => setOpen(image)} />
-          );
-        })}
-      </ul>
+      <ul className="aic-chips aic-question-chips">{chips}</ul>
       {open === null ? null : <Lightbox images={images} start={open} onClose={() => setOpen(null)} />}
     </>
   );
