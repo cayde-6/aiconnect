@@ -118,4 +118,25 @@ test.describe('on an iPhone', () => {
     await page.locator('.aic-fab').tap();
     await expect(page.locator('.aic-question')).toHaveText([/A calm book for tonight$/]);
   });
+
+  test('a Safari handover leaves the next question editable beside the kept conversation', async ({ page }) => {
+    await playWallet(page);
+    await page.goto('/?module=popup');
+    const launcher = page.locator('.aic-fab');
+    await launcher.tap();
+    await ask(page.locator('body'), 'A calm book for tonight', 'You asked 1 questions.');
+
+    // Change the query too so the browser loads a new document instead of just scrolling to a fragment.
+    const draft = 'Another book by the same author?';
+    await page.goto(`/?module=popup&lang=en#aiconnect-draft=${encodeURIComponent(draft)}`);
+    await expect(launcher).toHaveAttribute('aria-expanded', 'false');
+    await launcher.tap();
+    const field = page.getByRole('textbox', { name: 'Ask a question' });
+    await expect(field).toHaveValue(draft);
+    await expect(page.locator('.aic-question')).toHaveText([/A calm book for tonight$/]);
+
+    await ask(page.locator('body'), 'Which of their books is shortest?', 'You asked 2 questions.');
+    await expect(field).toHaveValue('');
+    await expect(page.locator('.aic-question')).toHaveText([/A calm book for tonight$/, /is shortest\?$/]);
+  });
 });
